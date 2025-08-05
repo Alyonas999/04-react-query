@@ -1,6 +1,6 @@
 import axios from 'axios';
 import type { Movie } from "../types/movie";
-import { Article } from '../types/movie';
+import type { Article } from '../types/movie';
 
 interface ArticlesHttpResponse {
   hits: Article[];
