@@ -1,25 +1,5 @@
 import axios from 'axios';
 import type { Movie } from "../types/movie";
-import type { Article } from '../types/movie';
-
-interface ArticlesHttpResponse {
-  hits: Article[];
-  nbPages: number;
-}
-
-export const fetchArticles = async (topic: string, page: number) => {
-  const response = await axios.get<ArticlesHttpResponse>(
-    'https://hn.algolia.com/api/v1/search',
-    {
-      params: {
-        query: topic,
-        page,
-      },
-    }
-  );
-
-  return response.data;
-};
 
 
 export const tmdbApi = axios.create({
@@ -38,7 +18,10 @@ interface FetchMoviesResponse {
 }
 
 
-export const fetchMovies = async (query: string, page: number = 1): Promise<FetchMoviesResponse> => {
+export const fetchMovies = async (
+  query: string,
+  page: number = 1
+): Promise<FetchMoviesResponse> => {
   const response = await tmdbApi.get<FetchMoviesResponse>('search/movie', {
     params: {
       query,

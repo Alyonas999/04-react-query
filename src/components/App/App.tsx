@@ -1,5 +1,5 @@
 import styles from "./App.module.css";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import SearchBar from "../SearchBar/SearchBar";
 import toast, { Toaster } from "react-hot-toast";
 import type { Movie } from "../../types/movie";
@@ -9,52 +9,34 @@ import MovieGrid from "../MovieGrid/MovieGrid";
 import ErrorMessage from "../ErrorMessage/ErrorMessage";
 import MovieModal from "../MovieModal/MovieModal";
 import Pagination from "../Pagination/Pagination";
+import { useQuery } from "@tanstack/react-query";
 
 export default function App() {
-  const [movies, setMovies] = useState<Movie[]>([]);
-  const [error, setError] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [selectedMovie, setSelectedMovie] = useState<Movie | null>(null);
+  const [searchQuery, setSearchQuery] = useState("popular");
   const [currentPage, setCurrentPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(0);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedMovie, setSelectedMovie] = useState<Movie | null>(null);
 
-  const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+  const { data, isLoading, isError, isSuccess, isFetching } = useQuery({
+    queryKey: ["movies", searchQuery, currentPage],
+    queryFn: () => fetchMovies(searchQuery, currentPage),
+    enabled: !!searchQuery, // не викликає запит, якщо пошуковий рядок порожній
+    placeholderData: (prevData) => prevData, // для безшовної пагінації
+    staleTime: 1000 * 60 * 5, // 5 хвилин кешування
+  });
 
-  const handleSearch = async (query: string, page = 1) => {
-    setMovies([]);
-    setError(false);
-    setIsLoading(true);
-    setSearchQuery(query);
-    setCurrentPage(page);
-
-    try {
-      const { results, total_pages } = await fetchMovies(query, page);
-
-      if (results.length === 0) {
-        toast("No movies found for your request.");
-        return;
-      }
-
-      setMovies(results);
-      setTotalPages(total_pages);
-    } catch (err) {
-      setError(true);
-      toast.error("Something went wrong. Try again later.");
-    } finally {
-      await delay(1000);
-      setIsLoading(false);
+  const handleSearch = (query: string) => {
+    if (!query.trim()) {
+      toast.error("Enter a valid search query.");
+      return;
     }
+    setSearchQuery(query);
+    setCurrentPage(1);
   };
 
   const handlePageChange = ({ selected }: { selected: number }) => {
     const nextPage = selected + 1;
-    handleSearch(searchQuery, nextPage);
+    setCurrentPage(nextPage);
   };
-
-  useEffect(() => {
-    handleSearch("popular");
-  }, []);
 
   const handleSelect = (movie: Movie) => {
     setSelectedMovie(movie);
@@ -67,21 +49,21 @@ export default function App() {
   return (
     <div className={styles.app}>
       <Toaster position="top-center" />
-      <SearchBar onSubmit={(query) => handleSearch(query)} />
+      <SearchBar onSubmit={handleSearch} />
 
-      {isLoading && <Loader />}
-      {error && <ErrorMessage />}
+      {isLoading || isFetching ? <Loader /> : null}
+      {isError ? <ErrorMessage /> : null}
 
-      {!isLoading && !error && (
-        <>{totalPages > 1 && (
+      {isSuccess && data && (
+        <>
+          {data.total_pages > 1 && (
             <Pagination
-              pageCount={totalPages}
+              pageCount={data.total_pages}
               currentPage={currentPage}
               onPageChange={handlePageChange}
             />
           )}
-          <MovieGrid movies={movies} onSelect={handleSelect} />
-          
+          <MovieGrid movies={data.results} onSelect={handleSelect} />
         </>
       )}
 
